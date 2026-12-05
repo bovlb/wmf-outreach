@@ -55,7 +55,10 @@ async def test_user_stats_timeout_remains_fetch_failure(httpx_mock):
 )
 async def test_role_flags_accept_old_and_current_labels(roles, instructor, student):
     response = await _transform_user_stats(
-        "Example", {"courses_details": [enrollment(role) for role in roles]}
+        "Example", {"courses_details": [
+            {**enrollment(role), "course_slug": f"Example_School/Course_{index}"}
+            for index, role in enumerate(roles)
+        ]}
     )
     assert response.is_instructor is instructor
     assert response.is_student is student
@@ -63,11 +66,14 @@ async def test_role_flags_accept_old_and_current_labels(roles, instructor, stude
 
 
 @pytest.mark.asyncio
-async def test_public_user_endpoints_keep_contract(httpx_mock, memory_cache):
+@pytest.mark.parametrize("roles", [["Student"], ["Student", "Instructor"], ["Instructor", "Student"]])
+async def test_public_user_endpoints_keep_contract(httpx_mock, memory_cache, roles):
     from app.main import app
 
     base = OutreachDashboardClient().base_url
-    payload = {"courses_details": [enrollment("Student")], "max_project": "wikidata"}
+    # The upstream course_id identifies an enrollment, so one slug can have multiple IDs.
+    enrollments = [{**enrollment(role), "course_id": 123 + index} for index, role in enumerate(roles)]
+    payload = {"courses_details": enrollments, "max_project": "wikidata"}
     httpx_mock.add_response(url=f"{base}/users/Example/stats.json", json=payload)
     # Broad dates keep activity assertions independent of the test run date.
     httpx_mock.add_response(
@@ -82,15 +88,17 @@ async def test_public_user_endpoints_keep_contract(httpx_mock, memory_cache):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         response = await client.get("/api/users/Example")
         assert response.status_code == 200
+        preferred_role = "Instructor" if "Instructor" in roles else "Student"
         expected_course = {
-            **enrollment("Student"), "active_event": None, "active_tracking": None,
+            **enrollments[roles.index(preferred_role)], "active_event": None, "active_tracking": None,
             "staff": None, "start": None, "end": None, "timeline_start": None, "timeline_end": None,
         }
         assert response.json() == {
             "username": "Example", "courses": [expected_course],
-            "is_instructor": False, "is_student": True, "max_project": "wikidata",
+            "is_instructor": "Instructor" in roles, "is_student": True, "max_project": "wikidata",
         }
         response = await client.get("/api/users/Example?enrich=true")
+        assert len(response.json()["courses"]) == 1
         assert response.status_code == 200
         course = response.json()["courses"][0]
         assert course["active_event"] is True

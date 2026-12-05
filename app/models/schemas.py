@@ -1,5 +1,6 @@
 """Pydantic schemas for API responses."""
-from typing import Optional, List, Any
+from datetime import datetime
+from typing import Optional, List, Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -113,3 +114,18 @@ class UserDashboardStatus(BaseModel):
     active_event_count: int
     tracked_count: int
     total_courses: int
+
+
+class CourseEvent(BaseModel):
+    course_slug: str
+    course_title: str
+    start: datetime
+    end: datetime
+    status: Literal["active", "upcoming"]
+    facilitators: list[str]
+
+
+class ProjectEventsResponse(BaseModel):
+    project: str
+    events: list[CourseEvent]
+    all_facilitators: list[str]

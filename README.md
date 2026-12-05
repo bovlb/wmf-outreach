@@ -16,6 +16,27 @@ The Outreach Dashboard does not provide a stable public API for these queries. T
 
 ## API Endpoints
 
+### `GET /api/events?project=wikidata`
+
+List active and upcoming public events whose home wiki or tracked wikis match
+the project. Append `&status=active` or `&status=upcoming` to return one status.
+
+Each event includes its slug, title, tracking start and end, status, and
+`facilitators` (Dashboard role 1). The response also includes a sorted,
+deduplicated `all_facilitators` list across the matching events.
+
+This endpoint uses the Dashboard's activity tracking window (`start` and `end`).
+The public bulk export supplies those dates and facilitator names in one request.
+The service refreshes the catalog in the background and can serve the last
+successful catalog for up to two hours with the default cache settings. When
+there is no cached catalog, the API returns HTTP 503 with a `Retry-After` header
+while it requests a refresh. A successful response with an empty list means
+the available catalog contains no matching events.
+
+```bash
+curl 'http://localhost:8000/api/events?project=wikidata'
+```
+
 ### `GET /api/users/{username}`
 
 Get course enrollments for a user.

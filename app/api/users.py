@@ -109,17 +109,14 @@ async def get_user_active_staff(
         # Cache the response
         await cache.set(cache_key, cached_data, settings.user_cache_ttl)
     
-    # Get courses and enrich them
-    courses_details = cached_data.get("courses_details", [])
-    courses = [CourseEnrollment(**course) for course in courses_details]
-    enriched_courses = await _enrich_courses(courses)
+    user_stats = await _transform_user_stats(username, cached_data, enrich=True)
     
     # Filter to active courses with staff
     # Use activity tracking dates by default, event dates if requested
     active_courses_with_staff = []
     all_staff_set = set()
     
-    for course in enriched_courses:
+    for course in user_stats.courses:
         is_active = course.active_event if use_event_dates else course.active_tracking
         if is_active is True and course.staff:
             active_courses_with_staff.append(
@@ -152,7 +149,7 @@ async def get_user_dashboard_status(username: str):
         - has_active_tracking: Whether user has any courses being tracked
         - active_event_count: Number of courses with active events
         - tracked_count: Number of courses being tracked (includes active events)
-        - total_courses: Total number of course enrollments
+        - total_courses: Total number of distinct courses
     """
     cache_key = make_key("user", username)
     
@@ -188,15 +185,13 @@ async def get_user_dashboard_status(username: str):
         # Cache the response
         await cache.set(cache_key, cached_data, settings.user_cache_ttl)
     
-    # Get courses and enrich them
-    courses_details = cached_data.get("courses_details", [])
-    courses = [CourseEnrollment(**course) for course in courses_details]
-    enriched_courses = await _enrich_courses(courses)
+    user_stats = await _transform_user_stats(username, cached_data, enrich=True)
+    courses = user_stats.courses
     
     # Calculate status
-    total_courses = len(enriched_courses)
-    active_event_count = sum(1 for c in enriched_courses if c.active_event is True)
-    tracked_count = sum(1 for c in enriched_courses if c.active_tracking is True)
+    total_courses = len(courses)
+    active_event_count = sum(1 for c in courses if c.active_event is True)
+    tracked_count = sum(1 for c in courses if c.active_tracking is True)
     
     return UserDashboardStatus(
         username=username,
@@ -226,18 +221,25 @@ async def _transform_user_stats(
         Simplified user stats response
     """
     courses_details = raw_data.get("courses_details", [])
-    courses = [CourseEnrollment(**course) for course in courses_details]
-    
-    # Enrich with active status and staff list if requested
+    enrollments = [CourseEnrollment(**course) for course in courses_details]
+
+    # A user can have both roles in the same course. Preserve both flags.
+    is_instructor = any(c.user_role.casefold() != "student" for c in enrollments)
+    is_student = any(c.user_role.casefold() == "student" for c in enrollments)
+
+    # Dashboard's course_id identifies the enrollment row. The slug identifies the course.
+    courses_by_slug: dict[str, CourseEnrollment] = {}
+    for enrollment in enrollments:
+        existing = courses_by_slug.get(enrollment.course_slug)
+        if existing is None or (
+            existing.user_role.casefold() == "student"
+            and enrollment.user_role.casefold() != "student"
+        ):
+            courses_by_slug[enrollment.course_slug] = enrollment
+
+    courses = list(courses_by_slug.values())
     if enrich:
         courses = await _enrich_courses(courses)
-    
-    # Determine role status
-    # role >= 1 means facilitator/instructor
-    # Dashboard returns capitalized role labels (currently "Student" and
-    # "Instructor"). Keep the labels in responses, but compare case-insensitively.
-    is_instructor = any(c.user_role.casefold() != "student" for c in courses)
-    is_student = any(c.user_role.casefold() == "student" for c in courses)
     
     return UserStatsResponse(
         username=username,

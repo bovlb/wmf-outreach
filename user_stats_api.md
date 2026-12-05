@@ -53,13 +53,13 @@ Schema for each item:
 
 Schema for each item:
 
-- `course_id` (number)
+- `course_id` (number): ID of the enrollment row in the Dashboard response.
 - `course_title` (string)
 - `course_school` (string)
 - `course_term` (string)
 - `user_count` (number)
 - `user_role` (string)
-- `course_slug` (string)
+- `course_slug` (string): Identifies the course. A user with multiple roles in a course can have multiple rows with the same slug.
 
 ---
 
@@ -109,3 +109,6 @@ Aggregate stats for courses where user is a student:
 - Some fields may be `null`.
 - Role labels are capitalized (`Student`, `Instructor`). Role checks in this
   service accept either case and preserve the original label in responses.
+- The service lists and counts each course once by slug. It prefers the
+  instructor enrollment for display and derives the user-level role flags from
+  all enrollments.

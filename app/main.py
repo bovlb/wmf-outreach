@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from app.cache.redis import cache
-from app.api import health, users, courses
+from app.api import health, users, courses, events
 
 
 @asynccontextmanager
@@ -43,6 +43,7 @@ app.add_middleware(
 app.include_router(health.router, tags=["Health"])
 app.include_router(users.router, prefix="/api", tags=["Users"])
 app.include_router(courses.router, prefix="/api", tags=["Courses"])
+app.include_router(events.router, prefix="/api", tags=["Events"])
 
 
 @app.get("/")
@@ -58,6 +59,7 @@ async def root():
             "user_active_staff": "/api/users/{username}/active-staff",
             "course_users": "/api/courses/{school}/{title_slug}/users",
             "course_details": "/api/courses/{school}/{title_slug}",
+            "project_events": "/api/events?project=wikidata",
         },
         "gadget": {
             "javascript": "/gadget/outreach-staff-gadget.js",

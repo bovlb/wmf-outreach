@@ -1,4 +1,5 @@
 """HTTP client for Outreach Dashboard API."""
+from datetime import datetime, timezone
 import httpx
 from typing import Optional, Dict, Any
 from urllib.parse import quote
@@ -12,6 +13,27 @@ class OutreachDashboardClient:
         """Initialize HTTP client."""
         self.base_url = settings.outreach_base_url
         self.timeout = httpx.Timeout(settings.http_timeout)
+
+    async def get_course_index(self) -> Optional[list[dict]]:
+        """Fetch the public bulk catalog, retaining fields needed for event discovery."""
+        url = f"{self.base_url}/all_courses.json"
+        fields = ("slug", "title", "start", "end", "home_wiki", "tracked_wikis", "facilitators")
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            try:
+                response = await client.get(url)
+                response.raise_for_status()
+                courses = response.json()["all_courses"]
+                if not isinstance(courses, list):
+                    return None
+                now = datetime.now(timezone.utc)
+                return [
+                    {field: row[field] for field in fields}
+                    for row in courses
+                    if datetime.fromisoformat(row["end"]) >= now
+                ]
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+                print(f"Error fetching course index: {e}")
+                return None
         
     async def get_user_stats(self, username: str) -> Optional[Dict[str, Any]]:
         """

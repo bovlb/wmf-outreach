@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     user_cache_ttl: int = 3600  # 1 hour
     course_cache_ttl: int = 86400  # 24 hours
     course_users_cache_ttl: int = 3600  # 1 hour
+    event_catalog_cache_ttl: int = 3600  # 1 hour
     
     # Stale-while-revalidate settings
     stale_ttl_multiplier: float = 2.0  # Serve stale data up to 2x the TTL
