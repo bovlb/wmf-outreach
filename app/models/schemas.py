@@ -129,3 +129,14 @@ class ProjectEventsResponse(BaseModel):
     project: str
     events: list[CourseEvent]
     all_facilitators: list[str]
+
+
+class CampaignCourse(BaseModel):
+    slug: str
+    title: str
+
+
+class CampaignCourses(BaseModel):
+    slug: str
+    title: str
+    courses: list[CampaignCourse]

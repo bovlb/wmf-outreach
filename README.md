@@ -16,6 +16,18 @@ The Outreach Dashboard does not provide a stable public API for these queries. T
 
 ## API Endpoints
 
+### `GET /api/campaigns/{slug}/courses`
+
+Returns the campaign `slug`, `title` and `courses` from its public Programs table,
+including past events. Each course has a `title` and a URL-encoded `slug`
+(school/title) suitable for the course endpoints. Repeated links are counted
+once. The list uses the event catalog cache lifetime (one hour by default).
+A missing campaign returns 404. Dashboard failures return 502.
+
+```bash
+curl 'http://localhost:8000/api/campaigns/wikipedia_en_los_museos_de_almer%C3%ADa/courses'
+```
+
 ### `GET /api/events?project=wikidata`
 
 List active and upcoming public events whose home wiki or tracked wikis match

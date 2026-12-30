@@ -4,6 +4,7 @@ import httpx
 from typing import Optional, Dict, Any
 from urllib.parse import quote
 from app.config import settings
+from app.services.campaigns import parse_campaign
 
 
 class OutreachDashboardClient:
@@ -13,6 +14,13 @@ class OutreachDashboardClient:
         """Initialize HTTP client."""
         self.base_url = settings.outreach_base_url
         self.timeout = httpx.Timeout(settings.http_timeout)
+
+    async def get_campaign_courses(self, slug: str) -> dict:
+        url = f"{self.base_url}/campaigns/{quote(slug, safe='')}/programs"
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+        return parse_campaign(response.text, slug)
 
     async def get_course_index(self) -> Optional[list[dict]]:
         """Fetch the public bulk catalog, retaining fields needed for event discovery."""
